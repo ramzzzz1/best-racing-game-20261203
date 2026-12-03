@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23ff5a3c'/></svg>">
+<title>Golden Hour GP — Sunset Ring</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1c1430; font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #fff6e8; user-select: none; }
+  .glass { background: rgba(24, 16, 40, 0.55); border: 1px solid rgba(255, 214, 150, 0.35);
+    border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+  .pad { padding: 10px 16px; }
+  #lapBox { position: absolute; top: 16px; left: 16px; }
+  #lapBox .big { font-size: 30px; font-weight: 800; letter-spacing: 1px; line-height: 1; }
+  #lapBox .sub { font-size: 13px; color: #ffd9a8; margin-top: 5px; }
+  #posBox { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #posBox .big { font-size: 40px; font-weight: 900; line-height: 1; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+  #posBox .sub { font-size: 13px; color: #ffd9a8; margin-top: 4px; }
+  #speedBox { position: absolute; top: 16px; right: 16px; text-align: right; }
+  #speedBox .big { font-size: 44px; font-weight: 900; line-height: 1; }
+  #speedBox .big small { font-size: 16px; font-weight: 700; color: #ffd9a8; }
+  #speedBox .sub { font-size: 13px; color: #ffd9a8; margin-top: 4px; }
+  #driftBox { position: absolute; left: 16px; bottom: 16px; width: 220px; }
+  #driftBox .label { font-size: 12px; letter-spacing: 2px; color: #ffd9a8; }
+  #driftBar { height: 12px; border-radius: 6px; margin-top: 6px; background: rgba(255,255,255,.14); overflow: hidden; }
+  #driftFill { height: 100%; width: 0%; border-radius: 6px; background: linear-gradient(90deg, #3fa7ff, #ff8a3c, #ff4fd8); transition: width .08s linear; }
+  #driftHint { font-size: 13px; margin-top: 6px; color: #fff6e8; min-height: 18px; }
+  #mapBox { position: absolute; right: 16px; bottom: 16px; padding: 8px; }
+  #minimap { display: block; width: 220px; height: 150px; }
+  #centerMsg { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+  #countdown { font-size: 120px; font-weight: 900; color: #ffd23e; text-shadow: 0 0 34px rgba(255, 150, 40, .8), 0 4px 0 rgba(0,0,0,.35); }
+  #banner { font-size: 30px; font-weight: 800; letter-spacing: 3px; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
+  #panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+  #panelCard { width: 620px; max-width: 92vw; padding: 28px 34px; text-align: center; }
+  #panelCard h1 { margin: 0; font-size: 52px; font-weight: 900; letter-spacing: 2px; color: #ffd23e;
+    text-shadow: 0 0 26px rgba(255, 150, 40, .55); }
+  #panelCard h2 { margin: 6px 0 0; font-size: 18px; font-weight: 700; letter-spacing: 6px; color: #ffd9a8; }
+  #panelCard p { font-size: 15px; line-height: 1.55; color: #fff6e8; }
+  #panelCard .keys { font-size: 14px; color: #ffd9a8; }
+  #panelCard .keys b { color: #fff; background: rgba(255,255,255,.14); border-radius: 5px; padding: 1px 7px; margin: 0 1px; }
+  #panelCard .cta { margin-top: 16px; font-size: 19px; font-weight: 800; color: #ffd23e; letter-spacing: 1px; }
+  #results { font-size: 16px; line-height: 1.7; text-align: left; display: inline-block; margin-top: 8px; }
+  #results .me { color: #ffd23e; font-weight: 800; }
+  .hidden { display: none !important; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene" aria-label="Golden Hour GP: a sunset circuit race, three laps, five cars"></canvas>
+<div id="hud">
+  <div id="lapBox" class="glass pad hidden"><div class="big" id="lapText">LAP 1/3</div><div class="sub" id="lapTimes">—</div></div>
+  <div id="posBox" class="hidden"><div class="big" id="posText">P5</div><div class="sub" id="posSub">of 5 &middot; Sunset Ring</div></div>
+  <div id="speedBox" class="glass pad hidden"><div class="big"><span id="speedText">0</span> <small>km/h</small></div><div class="sub" id="speedSub">TOP 223 km/h</div></div>
+  <div id="driftBox" class="glass pad hidden"><div class="label">DRIFT &middot; MINI-TURBO</div><div id="driftBar"><div id="driftFill"></div></div><div id="driftHint"></div></div>
+  <div id="mapBox" class="glass hidden"><canvas id="minimap" width="440" height="300"></canvas></div>
+  <div id="centerMsg"><div id="countdown" class="hidden"></div><div id="banner" class="hidden"></div></div>
+  <div id="panel"><div id="panelCard" class="glass">
+    <h1>GOLDEN HOUR GP</h1><h2>SUNSET RING &middot; 3 LAPS &middot; 5 CARS</h2>
+    <p>Chase the last light around a golden-hour circuit. Brake late, drift the hairpin,
+    chain the colours blue &rarr; orange &rarr; pink and release for a mini-turbo.
+    Beat four rivals over three laps.</p>
+    <p class="keys" id="panelKeys"><b>W</b>/<b>&uarr;</b> throttle &nbsp;<b>S</b>/<b>&darr;</b> brake &nbsp;<b>A</b><b>D</b> / <b>&larr;</b><b>&rarr;</b> steer &nbsp;<b>Space</b> handbrake drift &nbsp;<b>P</b> pause &nbsp;<b>R</b> restart &nbsp;click also starts</p>
+    <div class="cta" id="panelCta">PRESS SPACE OR CLICK TO RACE</div>
+    <div id="results" class="hidden"></div>
+  </div></div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
